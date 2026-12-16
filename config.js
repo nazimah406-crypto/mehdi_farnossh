@@ -1,7 +1,5 @@
-/* برای اتصال دو دستگاه، این دو مقدار را از Supabase کپی کنید (راهنما در README.txt).
-   تا وقتی خالی باشند، صفحه در «حالت تک‌دستگاهی» کار می‌کند.
-   فقط کلید publishable یا anon را بگذارید؛ هرگز کلید secret یا service_role را اینجا ننویسید. */
+/* کلید عمومی Supabase؛ هرگز service_role یا secret را در این فایل قرار ندهید. */
 window.MF_CONFIG = {
-  url: '',   // مثال: https://abcdefgh.supabase.co
-  key: ''    // publishable / anon key
+  url: 'https://mbcbqokxzwrledgygsuk.supabase.co',
+  key: 'sb_publishable_Ju5JA_uNhkMRnWziLup05A_Gdl7lL_2'
 };

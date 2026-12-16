@@ -199,7 +199,6 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
 <div style="text-align:center;margin:14px"><button id="authLogout" class="small" style="display:none">خروج از حساب</button></div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
 'use strict';
@@ -210,8 +209,8 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const OLD='mf-study-history-v2', PREF='mf-pref', DEMO='mf-local-room';
 const cfg=window.MF_CONFIG||{}, ONLINE=!!(cfg.url&&cfg.key);
+const AUTH_STORE='mf-auth-session-v1';
 let authSession=null;
-const supa=window.supabase.createClient(cfg.url,cfg.key);
 const authMsg=t=>{ $('authMsg').textContent=t||''; };
 function showApp(on){
   $('authPanel').style.display=on?'none':'block';
@@ -220,27 +219,54 @@ function showApp(on){
   $('authLogout').style.display=on?'inline-block':'none';
   if(on){lastOk=true;conn();if(pref.code&&pref.who)poll();}
 }
+function authHeaders(){return {'Content-Type':'application/json',apikey:cfg.key};}
+async function authRequest(path,payload){
+  const res=await fetch(cfg.url.replace(/\\/+$/,'')+'/auth/v1/'+path,{
+    method:'POST',headers:authHeaders(),body:JSON.stringify(payload)
+  });
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.msg||data.message||data.error_description||data.error||'خطا در ارتباط با سرور');
+  return data;
+}
 async function authAction(mode){
   const email=$('authEmail').value.trim(),password=$('authPassword').value;
   if(!email||!password) return authMsg('ایمیل و رمز عبور را وارد کن.');
   if(password.length<6) return authMsg('رمز عبور باید حداقل ۶ کاراکتر باشد.');
-  authMsg('در حال بررسی…');
-  const result=mode==='signup'
-    ? await supa.auth.signUp({email,password})
-    : await supa.auth.signInWithPassword({email,password});
-  if(result.error) return authMsg(result.error.message);
-  if(mode==='signup'&&!result.data.session){
-    authMsg('حساب ساخته شد. ایمیلت را تأیید کن، سپس با همان اطلاعات وارد شو.');
-    return;
-  }
-  authSession=result.data.session;
-  showApp(!!authSession); authMsg('');
+  if(!ONLINE) return authMsg('تنظیمات اتصال سایت کامل نیست.');
+  const login=$('authLogin'),signup=$('authSignup');
+  login.disabled=true;signup.disabled=true;authMsg(mode==='signup'?'در حال ساخت حساب…':'در حال ورود…');
+  try{
+    const data=mode==='signup'
+      ? await authRequest('signup',{email,password})
+      : await authRequest('token?grant_type=password',{email,password});
+    if(mode==='signup'&&!data.access_token){
+      authMsg('حساب ساخته شد. ایمیلت را تأیید کن؛ سپس با همین ایمیل و رمز وارد شو.');
+      return;
+    }
+    if(!data.access_token) throw new Error('ورود انجام نشد؛ دوباره تلاش کن.');
+    authSession={...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)};
+    save(AUTH_STORE,authSession);
+    showApp(true);authMsg('');
+  }catch(e){authMsg(e.message||'خطای ناشناخته؛ اتصال اینترنت را بررسی کن.');}
+  finally{login.disabled=false;signup.disabled=false;}
 }
-$('authLogin').onclick=()=>authAction('login');
-$('authSignup').onclick=()=>authAction('signup');
-$('authLogout').onclick=async()=>{await supa.auth.signOut();authSession=null;exit();showApp(false);authMsg('از حساب خارج شدی.');};
-supa.auth.onAuthStateChange((_event,session)=>{authSession=session;showApp(!!session);});
-
+$('authLogin').addEventListener('click',()=>authAction('login'));
+$('authSignup').addEventListener('click',()=>authAction('signup'));
+$('authLogout').onclick=()=>{
+  authSession=null;save(AUTH_STORE,null);exit();showApp(false);authMsg('از حساب خارج شدی.');
+};
+async function restoreAuth(){
+  authSession=load(AUTH_STORE,null);
+  if(!authSession?.access_token){authSession=null;showApp(false);return;}
+  if(authSession.expires_at&&authSession.expires_at<Date.now()/1000+30&&authSession.refresh_token){
+    try{
+      const fresh=await authRequest('token?grant_type=refresh_token',{refresh_token:authSession.refresh_token});
+      authSession={...fresh,expires_at:Math.floor(Date.now()/1000)+(fresh.expires_in||3600)};
+      save(AUTH_STORE,authSession);
+    }catch{authSession=null;save(AUTH_STORE,null);}
+  }
+  showApp(!!authSession?.access_token);
+}
 /* ---------- ارتباط: آنلاین (Supabase) یا تک‌دستگاهی ---------- */
 async function remote(fn,args){
   if(!authSession?.access_token) throw new Error('authentication_required');
@@ -567,7 +593,7 @@ if(/^[A-Z0-9]{8}$/.test(invite)){
   $('code').value=invite;
 }
 sky(); render(); calendar(); conn(); setInterval(()=>{tick();updateFocusLive()},500);
-supa.auth.getSession().then(({data})=>{authSession=data.session;showApp(!!authSession);});
+restoreAuth();
 </script>
 </body>
 </html>

@@ -79,6 +79,23 @@ input#code::placeholder{letter-spacing:0;font-weight:400;color:var(--soft)}
 footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-width:560px}
 @media(max-width:780px){.grid{grid-template-columns:1fr}.card{padding:17px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.focus-card{grid-column:1/-1}
+.focus-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.focus-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 18px;padding:14px;border:1px solid var(--line,#ffffff25);border-radius:18px;background:#ffffff0a}
+.focus-actions button{min-width:175px}
+.focus-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.focus-people{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.focus-stats .stat strong,.focus-people .stat strong{font-variant-numeric:tabular-nums;font-size:clamp(18px,2.3vw,27px)}
+.day-detail{margin-top:14px;padding:14px;border:1px solid #ffffff22;border-radius:16px;line-height:1.9}
+.session-list{display:grid;gap:8px;margin-top:10px}
+.session-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 11px;border-radius:12px;background:#ffffff0b}
+.session-row small{opacity:.78}
+.day.lit{background:linear-gradient(145deg,#66d5b3,#4b8cdb)!important;color:#071629!important}
+.day.lit[data-level="2"]{background:linear-gradient(145deg,#55d2a0,#3983d8)!important}
+.day.lit[data-level="3"]{background:linear-gradient(145deg,#39c99b,#6d69dc)!important}
+@media(max-width:780px){.focus-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.focus-people{grid-template-columns:1fr 1fr}.focus-actions button{flex:1}}
+
 </style>
 </head>
 <body>
@@ -148,14 +165,25 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
   <div class="msg" id="msg" role="status"></div>
 </section>
 
-<section class="card">
-  <h2>آسمانِ تلاش‌ها</h2>
-  <p class="sub">هر روزی که با هم درس بخوانید، یک ستاره روشن می‌شود.</p>
-  <div class="stats">
-    <div class="stat"><small>امروز</small><strong id="sToday"></strong></div>
-    <div class="stat"><small>این هفته</small><strong id="sWeek"></strong></div>
-    <div class="stat"><small>این ماه</small><strong id="sMonth"></strong></div>
-    <div class="stat"><small>روزهای پشت‌سرهم</small><strong id="sStreak"></strong></div>
+<section class="card focus-card" id="focusCard">
+  <div class="focus-heading">
+    <div><h2>آمار و تقویم مطالعه</h2><p class="sub">هر دقیقه‌ای که درس بخونید، خودکار برای هر دوتون ذخیره می‌شه.</p></div>
+    <span class="chip" id="focusStatus">در انتظار اتاق</span>
+  </div>
+  <div class="focus-actions">
+    <button class="primary" id="focusStart" disabled>▶ شروع مطالعه‌ی من</button>
+    <button id="focusStop" disabled>■ پایان مطالعه‌ی من</button>
+    <span class="sub" id="focusLive">برای ثبت مطالعه، وارد اتاق شوید.</span>
+  </div>
+  <div class="stats focus-stats">
+    <div class="stat"><small>مجموع مطالعه‌ی هر دو</small><strong id="fTotal">۰۰:۰۰:۰۰</strong></div>
+    <div class="stat"><small>بیشترین تمرکز</small><strong id="fMax">—</strong></div>
+    <div class="stat"><small>اولین شروع / آخرین پایان</small><strong id="fRange">—</strong></div>
+    <div class="stat"><small>تعداد جلسه‌ها</small><strong id="fCount">۰</strong></div>
+  </div>
+  <div class="stats focus-people">
+    <div class="stat"><small>مطالعه‌ی مهدی</small><strong id="fMehdi">۰۰:۰۰:۰۰</strong></div>
+    <div class="stat"><small>مطالعه‌ی فرنوش</small><strong id="fFarnoosh">۰۰:۰۰:۰۰</strong></div>
   </div>
   <div class="calhead">
     <button id="prev" aria-label="ماه قبل">›</button>
@@ -163,7 +191,7 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
     <button id="next" aria-label="ماه بعد">‹</button>
   </div>
   <div class="cal" id="cal"></div>
-  <div id="dayinfo"></div>
+  <div class="day-detail" id="dayinfo">برای دیدن جزئیات، یک روز از تقویم را انتخاب کن.</div>
 </section>
 </div>
 <footer id="appFooter" style="display:none">«این اتاق مطالعه رو مهدی ساخته؛ برای اینکه کنار فرنوش، حتی از دور، درس خوندن قشنگ‌تر بشه. ❤️»</footer>
@@ -294,7 +322,7 @@ async function poll(){
       fail(e);
     }
   }
-  if(pref.code) pollTimer=setTimeout(poll,2000);
+  if(pref.code){await refreshFocus();pollTimer=setTimeout(poll,2000);}
 }
 
 async function act(action,minutes){
@@ -314,7 +342,7 @@ async function enter(fn,code){
     const args={p_code:code,p_who:pref.who};
     if(fn==='mf_create') args.p_minutes=pref.minutes;
     await call(fn,args);
-    pref.code=code; save(PREF,pref); say('');
+    pref.code=code; save(PREF,pref); say(''); await refreshFocus();
   }catch(e){fail(e); if(ERR[e.message]) {lastOk=true;conn()}}
   busy=false; poll();
 }
@@ -341,6 +369,7 @@ function render(){
     b.setAttribute('aria-pressed',+b.dataset.min===mins);
     b.disabled=!!S&&(running||!host);
   });
+  $('focusCard').style.display=S?'block':'none';
   if(S){
     const me=pref.who, fr=other(me);
     $('roomcode').textContent=S.code;
@@ -384,7 +413,7 @@ function tick(){
   if(running){ wasRunning=true; if(left===0&&!ONLINE&&!busy) poll() } else wasRunning=false;
 }
 
-/* ---------- تقویم شمسی ---------- */
+/* ---------- تقویم و تاریخچه‌ی واقعی مطالعه ---------- */
 const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const pf=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'});
 const J=d=>{const o={};pf.formatToParts(d).forEach(p=>o[p.type]=parseInt(p.value,10));return {y:o.year,m:o.month,d:o.day}};
@@ -392,40 +421,91 @@ const noon=t=>{const d=new Date(t);d.setHours(12,0,0,0);return d};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const key=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 const first=d=>add(d,1-J(d).d);
+const NAMES={mehdi:'مهدی',farnoosh:'فرنوش'};
+let focusSessions=[], focusBusy=false, focusLastRefresh=0;
 let view=first(noon(Date.now())), sel=noon(Date.now());
-function dur(min){
-  if(!min) return '—';
-  const h=Math.floor(min/60), m=min%60;
-  return [h?fa(h)+' ساعت':'', m?fa(m)+' دقیقه':''].filter(Boolean).join(' و ');
+const fmt=sec=>{sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':')};
+const timeAt=ms=>ms?new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit'}).format(new Date(ms)):'—';
+const startMs=s=>Number(s.startedAt)||0;
+const endMs=s=>s.endedAt==null?now():Number(s.endedAt);
+const secOf=s=>Math.max(0,Math.floor((endMs(s)-startMs(s))/1000));
+function overlapDay(s,d){
+  const a=new Date(d);a.setHours(0,0,0,0);
+  const b=new Date(a);b.setDate(b.getDate()+1);
+  return Math.max(0,Math.min(endMs(s),b.getTime())-Math.max(startMs(s),a.getTime()))/1000;
 }
-function calendar(){
-  const tot={}; sessions.forEach(s=>{const k=key(new Date(s.endedAt));tot[k]=(tot[k]||0)+s.minutes});
-  const sum=(from,n)=>{let t=0;for(let i=0;i<n;i++)t+=tot[key(add(from,i))]||0;return t};
-  const today=noon(Date.now()), sinceSat=(today.getDay()+1)%7;
-  $('sToday').textContent=dur(sum(today,1));
-  $('sWeek').textContent=dur(sum(add(today,-sinceSat),sinceSat+1));
-  $('sMonth').textContent=dur(sum(first(today),J(today).d));
-  let streak=0, d=tot[key(today)]?today:add(today,-1);
-  while(tot[key(d)]){streak++;d=add(d,-1)}
-  $('sStreak').textContent=fa(streak)+' روز';
-
-  const v=J(view), len=J(add(first(add(view,32)),-1)).d;
-  $('mtitle').textContent=MONTHS[v.m-1]+' '+fa(v.y);
-  const cal=$('cal'); cal.textContent='';
-  for(const w of ['ش','ی','د','س','چ','پ','ج']){const s=document.createElement('span');s.textContent=w;cal.append(s)}
-  for(let i=(view.getDay()+1)%7;i>0;i--) cal.append(document.createElement('i'));
+function focusTotal(list){return list.reduce((n,s)=>n+secOf(s),0)}
+async function refreshFocus(){
+  if(!ONLINE||!authSession||!pref.code||focusBusy)return;
+  try{
+    const data=await remote('mf_focus_history',{p_code:pref.code});
+    focusSessions=data.sessions||[];
+    focusLastRefresh=Date.now();
+    focusCalendar(); updateFocusLive();
+  }catch(e){$('focusStatus').textContent='همگام‌سازی ناموفق';}
+}
+async function focusAction(action){
+  if(!S||!authSession||focusBusy)return;
+  focusBusy=true;
+  $('focusStart').disabled=true;$('focusStop').disabled=true;
+  try{
+    const fn=action==='start'?'mf_focus_start':'mf_focus_stop';
+    const data=await remote(fn,{p_code:S.code,p_who:pref.who});
+    focusSessions=data.sessions||[];
+    focusCalendar();updateFocusLive();
+    $('msg').textContent=action==='start'?'زمان مطالعه‌ات ثبت شد؛ هر لحظه‌ای که درس بخونی ذخیره می‌شه.':'جلسه‌ات ذخیره شد.';
+  }catch(e){$('msg').textContent=e.message==='duplicate key value violates unique constraint'?'یک جلسه‌ی فعال داری.':'ثبت مطالعه انجام نشد؛ دوباره امتحان کن.';}
+  focusBusy=false;updateFocusLive();
+}
+function updateFocusLive(){
+  const mine=focusSessions.find(s=>s.who===pref.who&&s.endedAt==null);
+  const other=focusSessions.find(s=>s.who!==pref.who&&s.endedAt==null);
+  $('focusStart').disabled=!S||!!mine||focusBusy;
+  $('focusStop').disabled=!mine||focusBusy;
+  $('focusLive').textContent=mine?'جلسه‌ی تو در حال ثبت است · '+fmt(secOf(mine)):
+    other?NAMES[other.who]+' در حال مطالعه است · '+fmt(secOf(other)):
+    S?'هنوز جلسه‌ای شروع نکردی.':'برای ثبت مطالعه، وارد اتاق شوید.';
+  $('focusStatus').textContent=mine?'در حال مطالعه':other?'هم‌اتاقی در حال مطالعه':S?'همگام با هر دو دستگاه':'در انتظار اتاق';
+}
+function focusCalendar(){
+  const today=noon(Date.now()), v=J(view);
+  const dayList=focusSessions.filter(s=>overlapDay(s,sel)>0);
+  const total=dayList.reduce((n,s)=>n+overlapDay(s,sel),0);
+  const personTotal=who=>dayList.filter(s=>s.who===who).reduce((n,s)=>n+overlapDay(s,sel),0);
+  const max=dayList.reduce((m,s)=>Math.max(m,Math.min(secOf(s),overlapDay(s,sel))),0);
+  const starts=dayList.filter(s=>startMs(s)>=new Date(sel).setHours(0,0,0,0)).map(startMs);
+  const ends=dayList.filter(s=>s.endedAt!=null).map(s=>Number(s.endedAt));
+  const firstStart=starts.length?Math.min(...starts):0, lastEnd=ends.length?Math.max(...ends):0;
+  $('fTotal').textContent=fmt(total);
+  $('fMax').textContent=max?fmt(max):'—';
+  $('fRange').textContent=firstStart?(timeAt(firstStart)+' تا '+(lastEnd?timeAt(lastEnd):'در حال مطالعه')):'—';
+  $('fCount').textContent=String(dayList.length).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+  $('fMehdi').textContent=fmt(personTotal('mehdi'));
+  $('fFarnoosh').textContent=fmt(personTotal('farnoosh'));
+  $('mtitle').textContent=MONTHS[v.m-1]+' '+String(v.y).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+  const cal=$('cal');cal.textContent='';
+  for(const w of ['ش','ی','د','س','چ','پ','ج']){const el=document.createElement('span');el.textContent=w;cal.append(el)}
+  for(let i=(view.getDay()+1)%7;i>0;i--)cal.append(document.createElement('i'));
+  const len=J(add(first(add(view,32)),-1)).d;
   for(let i=0;i<len;i++){
-    const day=add(view,i), k=key(day), b=document.createElement('button');
-    b.className='day'+(tot[k]?' lit':'')+(k===key(today)?' today':'')+(k===key(sel)?' sel':'');
-    b.textContent=fa(i+1);
-    b.setAttribute('aria-label',fa(i+1)+' '+MONTHS[v.m-1]+(tot[k]?'، '+dur(tot[k]):''));
-    b.onclick=()=>{sel=day;calendar()};
+    const day=add(view,i), k=key(day);
+    const seconds=focusSessions.reduce((n,s)=>n+overlapDay(s,day),0);
+    const b=document.createElement('button');b.className='day'+(seconds?' lit':'')+(k===key(today)?' today':'')+(k===key(sel)?' sel':'');
+    b.dataset.level=seconds>=21600?'3':seconds>=10800?'2':'1';
+    b.textContent=String(i+1).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+    b.title=seconds?fmt(seconds):'بدون مطالعه';
+    b.onclick=()=>{sel=day;focusCalendar()};
     cal.append(b);
   }
-  const s=J(sel), t=tot[key(sel)];
-  $('dayinfo').textContent=`${fa(s.d)} ${MONTHS[s.m-1]} · ${t?dur(t)+' مطالعه ✦':'هنوز ستاره‌ای ندارد'}`;
+  const date=J(sel);
+  const rows=dayList.slice().sort((a,b)=>startMs(a)-startMs(b)).map(s=>{
+    const active=s.endedAt==null;
+    return '<div class="session-row"><span><b>'+NAMES[s.who]+'</b> · '+timeAt(s.startedAt)+' تا '+(active?'اکنون':timeAt(s.endedAt))+'</span><small>'+fmt(secOf(s))+(active?' · فعال':'')+'</small></div>';
+  }).join('');
+  $('dayinfo').innerHTML='<b>'+String(date.d).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d])+' '+MONTHS[date.m-1]+'</b> · مجموع '+fmt(total)+' · بیشترین جلسه '+(max?fmt(max):'—')+
+    '<div class="session-list">'+(rows||'<span class="sub">برای این روز جلسه‌ای ثبت نشده.</span>')+'</div>';
 }
-
+function calendar(){focusCalendar()}
 /* ---------- صدا و پس‌زمینه ---------- */
 let audio=null;
 function unlockAudio(){try{audio=audio||new AudioContext();audio.resume()}catch{}}
@@ -474,6 +554,8 @@ $('copy').onclick=async()=>{
 };
 $('prev').onclick=()=>{view=first(add(view,-1));calendar()};
 $('next').onclick=()=>{view=first(add(view,32));calendar()};
+$('focusStart').onclick=()=>focusAction('start');
+$('focusStop').onclick=()=>focusAction('stop');
 addEventListener('resize',sky);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){calendar();if(pref.code)poll()}});
 
@@ -482,7 +564,7 @@ if(/^[A-Z0-9]{8}$/.test(invite)){
   if(invite!==pref.code) pref.code=null;
   $('code').value=invite;
 }
-sky(); render(); calendar(); conn(); setInterval(tick,500);
+sky(); render(); calendar(); conn(); setInterval(()=>{tick();updateFocusLive()},500);
 supa.auth.getSession().then(({data})=>{authSession=data.session;showApp(!!authSession);});
 </script>
 </body>

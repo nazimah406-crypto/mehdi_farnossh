@@ -88,7 +88,14 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
   <h1><i>مهدی</i> و <b>فرنوش</b> ✦ اتاق مطالعه</h1>
   <span class="chip" id="conn"></span>
 </header>
-<div class="grid">
+<section class="card" id="authPanel" style="max-width:560px;margin:0 auto 18px">
+  <h2>ورود به اتاق مطالعه</h2><p class="sub">برای همگام‌سازی دو دستگاه، هر نفر با حساب خودش وارد شود.</p>
+  <label for="authEmail">ایمیل</label><input id="authEmail" type="email" autocomplete="email" placeholder="ایمیل شما">
+  <label for="authPassword">رمز عبور</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر">
+  <div class="row"><button class="primary" id="authLogin" style="flex:1">ورود</button><button id="authSignup" style="flex:1">ساخت حساب</button></div>
+  <div class="msg" id="authMsg" role="status"></div>
+</section>
+<div class="grid" id="appGrid" style="display:none">
 <section class="card">
   <div class="codeline hidden" id="codeline">
     <span class="sub">کد اتاق <bdi id="roomcode"></bdi></span>
@@ -159,9 +166,11 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
   <div id="dayinfo"></div>
 </section>
 </div>
-<footer>«این اتاق مطالعه رو مهدی ساخته؛ برای اینکه کنار فرنوش، حتی از دور، درس خوندن قشنگ‌تر بشه. ❤️»</footer>
+<footer id="appFooter" style="display:none">«این اتاق مطالعه رو مهدی ساخته؛ برای اینکه کنار فرنوش، حتی از دور، درس خوندن قشنگ‌تر بشه. ❤️»</footer>
+<div style="text-align:center;margin:14px"><button id="authLogout" class="small" style="display:none">خروج از حساب</button></div>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
 'use strict';
@@ -172,11 +181,41 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const OLD='mf-study-history-v2', PREF='mf-pref', DEMO='mf-local-room';
 const cfg=window.MF_CONFIG||{}, ONLINE=!!(cfg.url&&cfg.key);
+let authSession=null;
+const supa=window.supabase.createClient(cfg.url,cfg.key);
+const authMsg=t=>{ $('authMsg').textContent=t||''; };
+function showApp(on){
+  $('authPanel').style.display=on?'none':'block';
+  $('appGrid').style.display=on?'grid':'none';
+  $('appFooter').style.display=on?'block':'none';
+  $('authLogout').style.display=on?'inline-block':'none';
+  if(on){lastOk=true;conn();if(pref.code&&pref.who)poll();}
+}
+async function authAction(mode){
+  const email=$('authEmail').value.trim(),password=$('authPassword').value;
+  if(!email||!password) return authMsg('ایمیل و رمز عبور را وارد کن.');
+  if(password.length<6) return authMsg('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+  authMsg('در حال بررسی…');
+  const result=mode==='signup'
+    ? await supa.auth.signUp({email,password})
+    : await supa.auth.signInWithPassword({email,password});
+  if(result.error) return authMsg(result.error.message);
+  if(mode==='signup'&&!result.data.session){
+    authMsg('حساب ساخته شد. ایمیلت را تأیید کن، سپس با همان اطلاعات وارد شو.');
+    return;
+  }
+  authSession=result.data.session;
+  showApp(!!authSession); authMsg('');
+}
+$('authLogin').onclick=()=>authAction('login');
+$('authSignup').onclick=()=>authAction('signup');
+$('authLogout').onclick=async()=>{await supa.auth.signOut();authSession=null;exit();showApp(false);authMsg('از حساب خارج شدی.');};
+supa.auth.onAuthStateChange((_event,session)=>{authSession=session;showApp(!!session);});
 
 /* ---------- ارتباط: آنلاین (Supabase) یا تک‌دستگاهی ---------- */
 async function remote(fn,args){
-  const headers={'Content-Type':'application/json',apikey:cfg.key};
-  if(cfg.key.startsWith('eyJ')) headers.Authorization='Bearer '+cfg.key;
+  if(!authSession?.access_token) throw new Error('authentication_required');
+  const headers={'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+authSession.access_token};
   const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),9000);
   try{
     const res=await fetch(cfg.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers,body:JSON.stringify(args),signal:ctl.signal});
@@ -245,7 +284,7 @@ async function call(fn,args){
 
 async function poll(){
   clearTimeout(pollTimer);
-  if(!S&&!pref.code) return;
+  if(!authSession||(!S&&!pref.code)) return;
   if(!busy){
     try{
       const ok=await call('mf_state',ONLINE?{p_code:pref.code,p_who:pref.who,p_known:known}:{p_code:pref.code,p_who:pref.who});
@@ -266,6 +305,7 @@ async function act(action,minutes){
 }
 
 async function enter(fn,code){
+  if(!authSession) return say('اول وارد حساب کاربری شو.');
   if(!pref.who) return say('اول بگو مهدی هستی یا فرنوش.');
   if(busy) return; busy=true; say('در حال اتصال…');
   unlockAudio();
@@ -443,7 +483,7 @@ if(/^[A-Z0-9]{8}$/.test(invite)){
   $('code').value=invite;
 }
 sky(); render(); calendar(); conn(); setInterval(tick,500);
-if(pref.code&&pref.who) poll();
+supa.auth.getSession().then(({data})=>{authSession=data.session;showApp(!!authSession);});
 </script>
 </body>
 </html>

@@ -221,7 +221,7 @@ function showApp(on){
 }
 function authHeaders(){return {'Content-Type':'application/json',apikey:cfg.key};}
 async function authRequest(path,payload){
-  const res=await fetch(cfg.url.replace(/\\/+$/,'')+'/auth/v1/'+path,{
+  const res=await fetch(cfg.url.replace(/\/+$/,'')+'/auth/v1/'+path,{
     method:'POST',headers:authHeaders(),body:JSON.stringify(payload)
   });
   const data=await res.json().catch(()=>({}));

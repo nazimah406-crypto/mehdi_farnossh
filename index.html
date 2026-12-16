@@ -84,7 +84,7 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
 .focus-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .focus-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 18px;padding:14px;border:1px solid var(--line,#ffffff25);border-radius:18px;background:#ffffff0a}
 .focus-actions button{min-width:175px}
-.focus-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.focus-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
 .focus-people{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
 .focus-stats .stat strong,.focus-people .stat strong{font-variant-numeric:tabular-nums;font-size:clamp(18px,2.3vw,27px)}
 .day-detail{margin-top:14px;padding:14px;border:1px solid #ffffff22;border-radius:16px;line-height:1.9}
@@ -178,7 +178,8 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
   <div class="stats focus-stats">
     <div class="stat"><small>مجموع مطالعه‌ی هر دو</small><strong id="fTotal">۰۰:۰۰:۰۰</strong></div>
     <div class="stat"><small>بیشترین تمرکز</small><strong id="fMax">—</strong></div>
-    <div class="stat"><small>اولین شروع / آخرین پایان</small><strong id="fRange">—</strong></div>
+    <div class="stat"><small>شروع</small><strong id="fStarted">—</strong></div>
+    <div class="stat"><small>پایان</small><strong id="fFinished">—</strong></div>
     <div class="stat"><small>تعداد جلسه‌ها</small><strong id="fCount">۰</strong></div>
   </div>
   <div class="stats focus-people">
@@ -478,7 +479,8 @@ function focusCalendar(){
   const firstStart=starts.length?Math.min(...starts):0, lastEnd=ends.length?Math.max(...ends):0;
   $('fTotal').textContent=fmt(total);
   $('fMax').textContent=max?fmt(max):'—';
-  $('fRange').textContent=firstStart?(timeAt(firstStart)+' تا '+(lastEnd?timeAt(lastEnd):'در حال مطالعه')):'—';
+  $('fStarted').textContent=firstStart?timeAt(firstStart):'—';
+  $('fFinished').textContent=lastEnd?timeAt(lastEnd):(dayList.some(s=>s.endedAt==null)?'در حال مطالعه':'—');
   $('fCount').textContent=String(dayList.length).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
   $('fMehdi').textContent=fmt(personTotal('mehdi'));
   $('fFarnoosh').textContent=fmt(personTotal('farnoosh'));

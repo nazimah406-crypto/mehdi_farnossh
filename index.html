@@ -96,6 +96,16 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
 .day.lit[data-level="3"]{background:linear-gradient(145deg,#39c99b,#6d69dc)!important}
 @media(max-width:780px){.focus-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.focus-people{grid-template-columns:1fr 1fr}.focus-actions button{flex:1}}
 
+
+/* فرم ورود: فیلدها در ردیف جدا و دکمه‌ها همیشه قابل کلیک */
+#authPanel h2{margin-bottom:5px}
+#authPanel label{display:block;width:100%;text-align:right;margin:12px 0 4px;font-size:14px;font-weight:700}
+#authPanel input{display:block;width:100%;min-width:0;height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:13px;background:#0a0c22;color:var(--ink);direction:ltr;text-align:left;outline-offset:2px}
+#authPanel input::placeholder{color:#8589b6;opacity:1}
+#authPanel .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#authPanel .row button{width:100%;min-height:50px;position:relative;z-index:1;pointer-events:auto}
+#authMsg{min-height:28px;overflow-wrap:anywhere}
+@media(max-width:520px){#authPanel .row{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -106,11 +116,19 @@ footer{text-align:center;color:#d8cdfa;font-size:14px;margin:26px auto 0;max-wid
   <span class="chip" id="conn"></span>
 </header>
 <section class="card" id="authPanel" style="max-width:560px;margin:0 auto 18px">
-  <h2>ورود به اتاق مطالعه</h2><p class="sub">برای همگام‌سازی دو دستگاه، هر نفر با حساب خودش وارد شود.</p>
-  <label for="authEmail">ایمیل</label><input id="authEmail" type="email" autocomplete="email" placeholder="ایمیل شما">
-  <label for="authPassword">رمز عبور</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر">
-  <div class="row"><button class="primary" id="authLogin" style="flex:1">ورود</button><button id="authSignup" style="flex:1">ساخت حساب</button></div>
-  <div class="msg" id="authMsg" role="status"></div>
+  <h2>ورود به اتاق مطالعه</h2>
+  <p class="sub">برای همگام‌سازی دو دستگاه، هر نفر با حساب خودش وارد شود.</p>
+  <form id="authForm" autocomplete="on">
+    <label for="authEmail">ایمیل</label>
+    <input id="authEmail" name="email" type="email" autocomplete="username" inputmode="email" placeholder="ایمیل شما" required>
+    <label for="authPassword">رمز عبور</label>
+    <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر" minlength="6" required>
+    <div class="row">
+      <button type="button" class="primary" id="authLogin">ورود</button>
+      <button type="button" id="authSignup">ساخت حساب</button>
+    </div>
+  </form>
+  <div class="msg" id="authMsg" role="status" aria-live="polite"></div>
 </section>
 <div class="grid" id="appGrid" style="display:none">
 <section class="card">
@@ -250,8 +268,9 @@ async function authAction(mode){
   }catch(e){authMsg(e.message||'خطای ناشناخته؛ اتصال اینترنت را بررسی کن.');}
   finally{login.disabled=false;signup.disabled=false;}
 }
-$('authLogin').addEventListener('click',()=>authAction('login'));
-$('authSignup').addEventListener('click',()=>authAction('signup'));
+$('authLogin').onclick=()=>authAction('login');
+$('authSignup').onclick=()=>authAction('signup');
+$('authForm').addEventListener('submit',e=>{e.preventDefault();authAction('login')});
 $('authLogout').onclick=()=>{
   authSession=null;save(AUTH_STORE,null);exit();showApp(false);authMsg('از حساب خارج شدی.');
 };

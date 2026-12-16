@@ -255,7 +255,7 @@ async function authAction(mode){
   login.disabled=true;signup.disabled=true;authMsg(mode==='signup'?'در حال ساخت حساب…':'در حال ورود…');
   try{
     const data=mode==='signup'
-      ? await authRequest('signup',{email,password})
+      ? await authRequest('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email,password})
       : await authRequest('token?grant_type=password',{email,password});
     if(mode==='signup'&&!data.access_token){
       authMsg('حساب ساخته شد. ایمیلت را تأیید کن؛ سپس با همین ایمیل و رمز وارد شو.');

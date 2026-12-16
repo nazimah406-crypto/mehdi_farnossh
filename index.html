@@ -467,7 +467,6 @@ const noon=t=>{const d=new Date(t);d.setHours(12,0,0,0);return d};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const key=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 const first=d=>add(d,1-J(d).d);
-const NAMES={mehdi:'مهدی',farnoosh:'فرنوش'};
 let focusSessions=[], focusBusy=false, focusLastRefresh=0;
 let view=first(noon(Date.now())), sel=noon(Date.now());
 const fmt=sec=>{sec=Math.max(0,Math.floor(sec||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':')};

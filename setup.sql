@@ -168,7 +168,7 @@ create table if not exists public.mf_focus_sessions (
   created_at timestamptz not null default clock_timestamp()
 );
 create index if not exists mf_focus_sessions_code_started on public.mf_focus_sessions(code, started_at);
-create unique index if not exists mf_focus_one_active on public.mf_focus_sessions(code, who) where ended_at is null;
+create unique index if not exists mf_focus_one_active_per_person on public.mf_focus_sessions(code, who) where ended_at is null;
 alter table public.mf_focus_sessions enable row level security;
 revoke all on public.mf_focus_sessions from anon, authenticated;
 
